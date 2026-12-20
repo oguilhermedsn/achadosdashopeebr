@@ -295,20 +295,20 @@ body.adm .sheet{margin-top:0;padding-top:150px}body.adm .top{background:#0b0b0b;
           <label>Link do produto da Shopee<input id="pu" type="url" required placeholder="Cole aqui o link do produto"></label>
           <div id="pfrow" hidden><label>Link completo do produto (o que tem o nome na URL)<input id="pfull" type="url" placeholder="https://shopee.com.br/Nome-do-produto-i.123.456"></label></div>
           <div style="display:flex;gap:12px;align-items:center;margin:-2px 0 16px;flex-wrap:wrap"><button class="btn" type="button" id="pull">Puxar produto</button><span id="pm" style="font-size:12px;color:#6f6a72" aria-live="polite"></span></div>
-          <label>Print do produto (opcional: o Claude lê nome e preço e recorta a foto)<input id="psh" type="file" accept="image/*"></label>
+          <label>Print do produto (opcional: escolha o arquivo ou cole com Ctrl+V; o Claude lê nome e preço e recorta a foto)<input id="psh" type="file" accept="image/*"></label>
           <label>Nome do produto<input id="pn" required maxlength="90" placeholder="Ex.: Luminária LED decorativa"></label>
           <div class="two">
             <label>Categoria<select id="pc"><option value="celulares">Celulares e Acessórios</option><option value="informatica">Informática</option><option value="moda">Moda</option><option value="casa">Casa e Decoração</option><option value="beleza">Beleza e Cuidados</option><option value="eletronicos">Eletrônicos</option><option value="esporte">Esporte e Lazer</option><option value="brinquedos">Brinquedos e Jogos</option></select></label>
-            <label>Preço<input id="pp" required placeholder="R$ 49,90"></label>
+            <label>Preço (deixe vazio para "Consultar preço")<input id="pp" placeholder="R$ 49,90"></label>
           </div>
           <label>Preço antigo (opcional, gera o selo de desconto)<input id="po" placeholder="R$ 99,90"></label>
           <label>Foto do produto<input id="pph" type="file" accept="image/*"></label><img id="prev" alt="" hidden style="width:96px;height:96px;object-fit:contain;border-radius:10px;background:#faf8f9;margin:-4px 0 12px;mix-blend-mode:multiply">
           
-          <div style="display:flex;gap:10px"><button class="btn" type="submit" id="sv">Salvar produto</button><button class="btn ghost" type="button" id="cl">Limpar</button></div>
+          <div style="display:flex;gap:10px"><button class="btn" type="submit" id="sv">Salvar produto</button><button class="btn ghost" type="button" id="cl">Limpar</button><button class="btn ghost" type="button" id="pb">Publicar para todos</button></div>
           <p class="st" id="st" aria-live="polite"></p>
-          <p style="font-size:11px;color:var(--mut);margin:10px 0 0">Os produtos ficam salvos neste navegador.</p>
+          <p style="font-size:11px;color:var(--mut);margin:10px 0 0">Ao salvar, a vitrine é publicada para todos os visitantes. Se algo não aparecer lá, use "Publicar para todos".</p>
         </form>
-        <div class="box"><h3 id="pcount">Produtos cadastrados</h3><div id="plist"></div></div>
+        <div class="box"><h3 id="pcount">Produtos cadastrados</h3><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:-4px 0 14px"><button class="btn" type="button" id="upd">Atualizar preços e promoções</button><span id="um" style="font-size:12px;color:#6f6a72" aria-live="polite"></span></div><div id="ur" hidden></div><div id="plist"></div></div>
       </div>
     </section>
   </div>
@@ -325,8 +325,10 @@ body.adm .sheet{margin-top:0;padding-top:150px}body.adm .top{background:#0b0b0b;
   <div class="bar"><div class="wrap"><span>© 2026 Achados da Shopee. Todos os direitos reservados.</span><span>Feito para quem ama encontrar bons achados. <span style="color:var(--o)">♥</span></span></div></div>
 </footer>
 
+<script type="application/json" id="seed">{"pub":false,"items":[]}</script>
 <script>
 (()=>{
+const SRC='<!DOCTYPE html>'+document.documentElement.outerHTML;
 const KEY='achadosShopeeV3',$=s=>document.querySelector(s);
 const SEED=[
 {id:'p1',name:'Luz de Tela RGB para Monitor com Toque',category:'informatica',price:'Consultar preço',old:'',off:0,image:'',url:'https://s.shopee.com.br/4LLrcWDk7B',icon:'▤'},
@@ -341,8 +343,18 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const ok=(u,img)=>(/^https?:\/\//i.test(u)||(img&&/^data:image\//i.test(u)))?u:'';
 const num=s=>parseFloat(String(s||'').replace(/[^\d,]/g,'').replace(',','.'))||0;
 const off=p=>p.off||((num(p.old)>num(p.price)&&num(p.price)>0)?Math.round(100-100*num(p.price)/num(p.old)):0);
-let items=null;try{items=JSON.parse(localStorage.getItem(KEY))}catch(_){}
+let items=null,pubd=false,A=null;
+try{const sd=JSON.parse($('#seed').textContent);if(sd&&sd.pub&&Array.isArray(sd.items)){items=sd.items;pubd=true}}catch(_){}
+if(!items){try{items=JSON.parse(localStorage.getItem(KEY))}catch(_){}}
 if(!Array.isArray(items))items=SEED.slice();
+(async()=>{try{A=window.claude?await claude.use('artifact'):null}catch(_){A=null}})();
+const build=()=>{const js=JSON.stringify({pub:true,items}).replace(/</g,'\\u003c');return SRC.replace(/(<script type="application\/json" id="seed">)[\s\S]*?(<\/script>)/,(m,a,b)=>a+js+b)};
+async function pub(){
+  if(!A){say('Salvo só neste navegador: a publicação para todos não está disponível aqui.');return}
+  say('Publicando para todos os visitantes…');
+  try{await A.publish(build())}
+  catch(e){const c=e&&e.code;if(c==='conflict')return;say(c==='not_granted'||c==='not_writer'?'Só o dono da página pode publicar para todos.':'Salvo neste navegador, mas não consegui publicar para todos. Tente "Publicar para todos".')}
+}
 let cat='todos',opened=0,timer;
 const say=t=>{$('#st').textContent=t};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(items));return true}catch(_){say('Não foi possível salvar neste navegador.');return false}};
@@ -377,19 +389,61 @@ $('#pf').addEventListener('submit',e=>{
   if(!ok(url)){say('Informe um link de produto válido (https).');return}
   
   const id=$('#eid').value||'p_'+Date.now();
-  const it={id,name:$('#pn').value.trim(),category:$('#pc').value,price:$('#pp').value.trim(),old:$('#po').value.trim(),image:img,url};
+  const it={id,name:$('#pn').value.trim(),category:$('#pc').value,price:$('#pp').value.trim()||'Consultar preço',old:$('#po').value.trim(),image:img,url};
   const i=items.findIndex(p=>p.id===id);
   if(i>=0){if(!it.image)it.image=items[i].image||'';items[i]=it}else items.unshift(it);
-  if(save()){render();renderAdmin();reset();say('Produto salvo e publicado nesta vitrine.')}
+  if(save()){render();renderAdmin();reset();pub()}
 });
 $('#cl').addEventListener('click',reset);
+$('#pb').addEventListener('click',pub);
+const um=t=>{$('#um').textContent=t};
+const PRICE=/^R\$\s?\d{1,3}(\.\d{3})*,\d{2}$/;
+let chg=[];
+async function upd(){
+  if(busy)return;
+  if(!items.length){um('Nenhum produto cadastrado.');return}
+  let sample=null,lim=null;
+  try{sample=window.claude?await claude.use('sample'):null;lim=sample?await sample.limits():null}catch(_){}
+  if(!sample||!lim||!lim.webSearch){um('A busca de preços não está disponível aqui.');return}
+  busy=true;chg=[];$('#ur').hidden=true;$('#upd').disabled=true;
+  let fail=0;
+  try{
+    for(let n=0;n<items.length;n++){
+      const p=items[n];um('Consultando '+(n+1)+' de '+items.length+'…');
+      try{
+        const j=await sample.json('Use a busca na web para achar o preço atual deste produto na Shopee Brasil.\nProduto: '+p.name+'\nPreço que temos hoje: '+(p.price||'desconhecido')+'\nResponda SOMENTE com JSON, sem texto extra: {"price":"R$ 0,00 (preço atual com desconto) ou vazio se não achar com segurança","old":"preço antigo riscado no mesmo formato, ou vazio"}',{webSearch:true});
+        const pr=String(j&&j.price||'').trim(),od=String(j&&j.old||'').trim();
+        if(!PRICE.test(pr)){fail++;continue}
+        const oo=PRICE.test(od)?od:'';
+        if(pr!==p.price||oo!==(p.old||''))chg.push({id:p.id,price:pr,old:oo,ok:true});
+      }catch(e){fail++;if(e&&(e.code==='not_granted'||e.code==='rate_limited')){um(e.code==='not_granted'?'Permissão negada para a busca.':'Limite de buscas atingido. Tente mais tarde.');return}}
+    }
+    showChg(fail);
+  }finally{busy=false;$('#upd').disabled=false}
+}
+function showChg(fail){
+  const box=$('#ur');
+  if(!chg.length){um('Nenhuma mudança encontrada'+(fail?' ('+fail+' sem preço confiável)':'')+'.');box.hidden=true;return}
+  um(chg.length+' mudança(s) encontrada(s)'+(fail?'; '+fail+' sem preço confiável':'')+'. Confira antes de aplicar.');
+  box.innerHTML=chg.map((c,i)=>{const p=items.find(x=>x.id===c.id);return `<label style="display:flex;gap:10px;align-items:flex-start;margin:0 0 8px;padding:10px;border:1px solid #eee7ea;border-radius:12px;font-size:12px;color:var(--ink)"><input type="checkbox" data-u="${i}" checked style="width:auto;margin:2px 0 0"><span><strong>${esc(p.name)}</strong><br>${esc(p.price||'sem preço')} → <b>${esc(c.price)}</b>${c.old?' (antes '+esc(c.old)+')':''}</span></label>`}).join('')+'<div style="display:flex;gap:10px;margin:4px 0 16px"><button class="btn" type="button" id="ua">Aplicar selecionadas</button><button class="btn ghost" type="button" id="uc">Cancelar</button></div>';
+  box.hidden=false;
+  $('#uc').addEventListener('click',()=>{chg=[];box.hidden=true;um('')});
+  $('#ua').addEventListener('click',()=>{
+    const on=[...box.querySelectorAll('[data-u]:checked')].map(x=>chg[+x.dataset.u]);
+    on.forEach(c=>{const p=items.find(x=>x.id===c.id);if(p){p.price=c.price;p.old=c.old;p.off=0}});
+    chg=[];box.hidden=true;
+    if(!on.length){um('Nada selecionado.');return}
+    if(save()){render();renderAdmin();um(on.length+' produto(s) atualizado(s).');pub()}
+  });
+}
+$('#upd').addEventListener('click',upd);
 $('#plist').addEventListener('click',e=>{
   const ed=e.target.closest('[data-e]'),de=e.target.closest('[data-d]');
   if(ed){const p=items.find(x=>x.id===ed.dataset.e);if(!p)return;
     $('#eid').value=p.id;$('#pn').value=p.name;$('#pc').value=p.category;$('#pp').value=p.price;$('#po').value=p.old||'';photo=ok(p.image,1)?p.image:'';setPrev();pmsg('');$('#pu').value=p.url;
     $('#ft').textContent='Editar produto';$('#sv').textContent='Atualizar produto';$('#pf').scrollIntoView({behavior:'smooth'})}
   if(de){
-    if(de.classList.contains('warn')){items=items.filter(p=>p.id!==de.dataset.d);save();render();renderAdmin();return}
+    if(de.classList.contains('warn')){items=items.filter(p=>p.id!==de.dataset.d);save();render();renderAdmin();pub();return}
     document.querySelectorAll('[data-d].warn').forEach(b=>{b.classList.remove('warn');b.textContent='Excluir'});
     de.classList.add('warn');de.textContent='Confirmar?';clearTimeout(timer);
     timer=setTimeout(()=>{de.classList.remove('warn');de.textContent='Excluir'},3000);
@@ -417,8 +471,8 @@ async function pull(){
   if(busy)return;
   const row=$('#pfrow'),full=$('#pfull').value.trim(),src=(!row.hidden&&full)?full:$('#pu').value.trim();
   if(!/^https?:\/\/([a-z0-9-]+\.)*shopee\.com\.br\//i.test(src)){pmsg('Cole um link de produto da Shopee (shopee.com.br).');return}
-  const nm=slugName(src);
-  if(!nm){row.hidden=false;pmsg('Link curto: não dá para ler o nome por ele. Cole o link completo no campo abaixo ou envie um print do produto.');return}
+  const nm=slugName(src)||$('#pn').value.trim();
+  if(!nm){pmsg('Link curto: a página não consegue ler o nome por ele. Digite o nome do produto no campo "Nome do produto" e clique em "Puxar produto" de novo para buscar o preço, ou cole um print (Ctrl+V).');$('#pn').focus();return}
   $('#pn').value=nm.slice(0,90);
   busy=true;pmsg('Lendo o link e buscando o preço…');
   try{
@@ -437,6 +491,13 @@ async function pull(){
   finally{busy=false}
 }
 $('#pull').addEventListener('click',pull);
+addEventListener('paste',e=>{
+  if(!document.body.classList.contains('adm')||busy)return;
+  const f=[...(e.clipboardData?e.clipboardData.files:[])].find(x=>/^image\//.test(x.type));
+  if(!f)return;
+  e.preventDefault();
+  try{const dt=new DataTransfer();dt.items.add(f);$('#psh').files=dt.files;$('#psh').dispatchEvent(new Event('change',{bubbles:true}))}catch(_){pmsg('Não consegui colar a imagem. Use o botão "Escolher arquivo".')}
+});
 const toCanvas=(f,max)=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);res(c)};im.onerror=rej;im.src=fr.result};fr.onerror=rej;fr.readAsDataURL(f)});
 $('#psh').addEventListener('change',async e=>{
   const f=e.target.files[0];if(!f||busy)return;
